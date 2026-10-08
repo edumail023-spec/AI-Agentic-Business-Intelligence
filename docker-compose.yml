@@ -1,0 +1,64 @@
+services:
+
+  db:
+    image: postgres:16
+    container_name: shopsphere-db
+
+    environment:
+      POSTGRES_DB: shopsphere_bi
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: shopsphere_password
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+      - ./database/schema/01_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql
+
+
+  api:
+    build: .
+    container_name: shopsphere-api
+
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: shopsphere_bi
+      DB_USER: postgres
+      DB_PASSWORD: shopsphere_password
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - ./data/processed:/app/data/processed
+    
+    depends_on:
+      - db
+
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+
+
+  frontend:
+    build: .
+    container_name: shopsphere-frontend
+
+    environment:
+      API_URL: http://api:8000
+
+    ports:
+      - "8501:8501"
+
+    volumes:
+      - ./data/processed:/app/data/processed
+    
+    depends_on:
+      - api
+
+    command: streamlit run frontend/app.py --server.address=0.0.0.0 --server.port=8501
+
+
+volumes:
+  postgres_data:
